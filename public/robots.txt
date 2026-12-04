@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /staging/
+Disallow: /profil/
+
+Sitemap: https://andikonyhaja.hu/sitemap.xml

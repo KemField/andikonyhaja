@@ -1,0 +1,15 @@
+# Függőségek és build kimenet
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Környezeti változók és titkok (soha ne kerüljön fel)
+.env
+.env.local
+.env.*.local
+
+# Helyi látványterv nyers képek és rendszerfájlok
+Gemini_Generated_Image_*.jpg
+.DS_Store
+Thumbs.db
+*.log

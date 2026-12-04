@@ -1,0 +1,60 @@
+{
+  "id": "./",
+  "name": "Andi Konyhája | Mentes Szakácskönyv",
+  "short_name": "Andi Konyhája",
+  "description": "Olaszos hangulatú, reklámmentes, letölthető szakácskönyv alkalmazás kézzel összeállított mentes receptvariációkkal.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F3EA",
+  "theme_color": "#3D4829",
+  "lang": "hu",
+  "categories": ["food", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "Felfedezés",
+      "short_name": "Felfedezés",
+      "url": "./#/felfedezes",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Napi Menü",
+      "short_name": "Napi Menü",
+      "url": "./#/napi-menu",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Új recept",
+      "short_name": "Új recept",
+      "url": "./#/uj-recept",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

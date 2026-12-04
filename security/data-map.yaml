@@ -1,0 +1,153 @@
+# security/data-map.yaml — Stage 0 Adatleltár és Jogosultsági Mátrix
+# Szabvány: _SECURITY_AUDIT_SKILL.md (Stage 0) & _CYBERSECURITY_GUIDE.md
+# Projekt: Andi Konyhája — Mentes Szakácskönyv PWA
+# Architecture Lane: Lane B (Client SPA + Supabase RLS)
+# Frissítve: 2026-12-03
+
+metadata:
+  project: andi-konyhaja-pwa
+  architecture_lane: lane_b_client_spa_supabase_rls
+  stage: 0
+  jurisdiction: EU_GDPR_HU
+  client_storage_policy:
+    local_storage_allowed:
+      - ui_non_sensitive_preferences_only
+    local_storage_forbidden:
+      - auth_tokens
+      - refresh_tokens
+      - pii_email_or_address
+      - allergen_health_profiles
+      - private_recipe_drafts_with_pii
+
+data_entities:
+  - entity: user_profiles
+    description: Felhasználói fiók adatok és személyes étrendi/allergén alapértelmezések.
+    sensitivity: high_pii_and_health_preference
+    contains_pii: true
+    fields:
+      - name: id
+        classification: internal_uuid
+        public: false
+      - name: display_name
+        classification: public_profile
+        public: true
+      - name: email
+        classification: pii
+        public: false
+        storage: supabase_auth_users_only
+      - name: default_diets
+        classification: health_related_preference
+        public: false
+        note: Soha nem tárolható localStorage-ban és nem publikálható más felhasználóknak.
+    storage_location: supabase_postgres_public_profiles
+    retention: account_lifetime_delete_on_request
+    rls_required: true
+    rls_policies:
+      select: "auth.uid() = id (teljes profil); publikus nézet csak külön biztonságos view-n keresztül (display_name)"
+      insert: "auth.uid() = id"
+      update: "auth.uid() = id"
+      delete: "auth.uid() = id"
+
+  - entity: recipes
+    description: Felhasználók által feltöltött alapreceptek, adagszám, hozzávalók, elkészítési lépések és videó embed.
+    sensitivity: medium_user_generated_content
+    contains_pii: false
+    fields:
+      - name: id
+        classification: internal_uuid
+      - name: author_id
+        classification: foreign_key_auth_uid
+      - name: title_and_steps
+        classification: ugc_text
+        sanitization: zod_schema_plus_dompurify_plain_text
+      - name: video_embed_url
+        classification: external_url
+        validation: strict_allowlist_youtube_nocookie_or_vimeo_https_only
+      - name: is_public
+        classification: visibility_flag
+    storage_location: supabase_postgres_recipes
+    retention: until_author_deletes
+    rls_required: true
+    rls_policies:
+      select: "is_public = true OR auth.uid() = author_id"
+      insert: "auth.uid() = author_id"
+      update: "auth.uid() = author_id"
+      delete: "auth.uid() = author_id"
+
+  - entity: recipe_dietary_variations
+    description: Szerző által kézzel megadott mentes variációk (glutén, laktóz, tejfehérje, tojás, cukor, vegán).
+    sensitivity: medium_safety_critical_allergen_data
+    contains_pii: false
+    integrity_rule: "Csak a szerző által kézzel létrehozott variációk létezhetnek; nincs automatikus kliensoldali tippelés."
+    storage_location: supabase_postgres_recipe_variations
+    retention: cascade_with_parent_recipe
+    rls_required: true
+    rls_policies:
+      select: "Szülő recept publikus VAGY auth.uid() = szülő recept author_id"
+      insert: "auth.uid() = szülő recept author_id"
+      update: "auth.uid() = szülő recept author_id"
+      delete: "auth.uid() = szülő recept author_id"
+
+  - entity: recipe_comments
+    description: Közösségi hozzászólások publikus receptek alatt.
+    sensitivity: medium_ugc_xss_target
+    contains_pii: false
+    sanitization: "Kötelező Zod hosszkorlát + DOMPurify ALLOWED_TAGS: [] (Stored XSS megelőzés)."
+    storage_location: supabase_postgres_comments
+    retention: until_author_or_moderator_deletes
+    rls_required: true
+    rls_policies:
+      select: "Csak publikus receptekhez tartozó kommentek"
+      insert: "auth.uid() = author_id ÉS a cél recept is_public = true"
+      update: "auth.uid() = author_id"
+      delete: "auth.uid() = author_id"
+
+  - entity: recipe_ratings
+    description: 1 és 5 csillag közötti felhasználói recept értékelések (1 felhasználó / 1 recept egyedi megkötés).
+    sensitivity: low_integrity_sensitive
+    contains_pii: false
+    constraints:
+      - "rating BETWEEN 1 AND 5"
+      - "UNIQUE (recipe_id, user_id)"
+    storage_location: supabase_postgres_ratings
+    retention: until_user_removes_or_account_deleted
+    rls_required: true
+    rls_policies:
+      select: "Csak aggregált átlag/darabszám vagy publikus recepthez tartozó értékelés"
+      insert: "auth.uid() = user_id ÉS cél recept is_public = true"
+      update: "auth.uid() = user_id"
+      delete: "auth.uid() = user_id"
+
+  - entity: weekly_meal_plans
+    description: Felhasználó privát heti kajaterve és ebből származtatott mentesített bevásárlólistája.
+    sensitivity: high_personal_schedule_and_diet
+    contains_pii: false
+    storage_location: supabase_postgres_meal_plans
+    retention: user_controlled
+    rls_required: true
+    rls_policies:
+      select: "auth.uid() = user_id"
+      insert: "auth.uid() = user_id"
+      update: "auth.uid() = user_id"
+      delete: "auth.uid() = user_id"
+
+  - entity: daily_menu_selections
+    description: Előző napi Top 10 legjobban értékelt publikus receptből naponta sorsolt reggeli, ebéd és vacsora.
+    sensitivity: public_read_only
+    contains_pii: false
+    storage_location: supabase_postgres_daily_menus
+    writer: supabase_edge_function_service_role_only
+    rls_required: true
+    rls_policies:
+      select: "true (publikusan olvasható)"
+      insert: "DENY_ALL_CLIENT_ROLES (csak szerveroldali cron/service role)"
+      update: "DENY_ALL_CLIENT_ROLES"
+      delete: "DENY_ALL_CLIENT_ROLES"
+
+verification_gates:
+  stage_0_complete: true
+  required_before_live_m2_m6:
+    - differential_authz_test_owner_vs_other_vs_anon
+    - anon_key_direct_rest_probe_private_recipes_must_return_zero_rows
+    - dompurify_xss_payload_regression_tests
+    - csp_header_verification_on_ispconfig_target

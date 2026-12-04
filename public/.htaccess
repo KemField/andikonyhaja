@@ -1,0 +1,47 @@
+# ============================================================
+# ISPCONFIG PRODUCTION & LOCALHOST XAMPP .HTACCESS — PWA & ZERO TRUST
+# ============================================================
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # HTTPS kényszerítés kizárólag éles domainen (a http://localhost natívan biztonságos PWA kontextus,
+  # így a helyi XAMPP önaláírt SSL tanúsítványa nem okoz CERT_AUTHORITY_INVALID hibát)
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+  RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # React SPA Routing fallback (relatív index.html: működik gyökérben és XAMPP almappában is)
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # HSTS kizárólag éles HTTPS domainen (localhost-ot nem zárja HTTPS-re)
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" "expr=%{HTTPS} == 'on' && %{HTTP_HOST} !~ /^(localhost|127\.0\.0\.1)(:[0-9]+)?$/"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+  # Szigorú CSP (Supabase + YouTube/Vimeo embed + Google Fonts engedélyezve)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self';"
+</IfModule>
+
+# PWA Manifest & Modern Média MIME típusok + Cache
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest .json
+  AddType image/webp .webp
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+  # A Service Worker soha ne legyen agresszívan cache-elve
+  <FilesMatch "sw\.js$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
